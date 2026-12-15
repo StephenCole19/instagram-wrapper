@@ -22,6 +22,12 @@ struct RootView: View {
             .fullScreenCover(item: $browser.media) { item in
                 MediaViewer(item: item) { browser.media = nil }
             }
+            .alert("Log out of Instagram?", isPresented: $browser.askLogout) {
+                Button("Log out", role: .destructive) { browser.logOut() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This signs out every account in Just DMs.")
+            }
     }
 }
 

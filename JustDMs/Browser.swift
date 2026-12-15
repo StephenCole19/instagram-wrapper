@@ -11,6 +11,7 @@ struct MediaItem: Identifiable {
 /// is a viewer that can only ever show that one reel or post.
 final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     @Published var media: MediaItem?
+    @Published var askLogout = false
 
     let webView: WKWebView
     private let lockedCode: String?
@@ -91,8 +92,21 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
             if media == nil { media = MediaItem(url: url, code: code) }
         case .external(let target):
             UIApplication.shared.open(target)
-        case .allowed, .blocked:
+        case .blocked:
+            // Instagram's back arrow on the inbox goes to the (blocked) home feed; reuse it as Log out.
+            if url.path == "/" && lastAllowed.path.hasPrefix("/direct/inbox") { askLogout = true }
+        case .allowed:
             break
+        }
+    }
+
+    /// Signs out every account by wiping the shared cookie store, then shows the login page.
+    func logOut() {
+        let store = WKWebsiteDataStore.default()
+        store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) { [weak self] in
+            guard let self else { return }
+            self.lastAllowed = Policy.inbox
+            self.webView.load(URLRequest(url: Policy.inbox))
         }
     }
 
