@@ -1,0 +1,148 @@
+import SwiftUI
+import WebKit
+
+struct MediaItem: Identifiable {
+    let id = UUID()
+    let url: URL
+    let code: String
+}
+
+/// Owns one WKWebView. With `lockedCode == nil` it is the DM view; otherwise it
+/// is a viewer that can only ever show that one reel or post.
+final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+    @Published var media: MediaItem?
+
+    let webView: WKWebView
+    private let lockedCode: String?
+    private var lastAllowed = Policy.inbox
+    private var urlObservation: NSKeyValueObservation?
+
+    init(url: URL = Policy.inbox, lockedCode: String? = nil) {
+        self.lockedCode = lockedCode
+
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default() // shared, so one login covers both views
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.applicationNameForUserAgent = "Version/26.0 Mobile/15E148 Safari/604.1"
+
+        let guardURL = Bundle.main.url(forResource: "guard", withExtension: "js")!
+        // Shortcodes are restricted to [A-Za-z0-9_-] by Policy, so this is safe to inline.
+        let locked = lockedCode.map { "\"\($0)\"" } ?? "null"
+        let source = "const LOCKED_CODE = \(locked);\n" + (try! String(contentsOf: guardURL, encoding: .utf8))
+        config.userContentController.addUserScript(
+            WKUserScript(source: "{\(source)}", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+
+        webView = WKWebView(frame: .zero, configuration: config)
+        super.init()
+
+        config.userContentController.add(WeakHandler(self), name: "route")
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.allowsLinkPreview = false
+        webView.allowsBackForwardNavigationGestures = false
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        if lockedCode != nil {
+            webView.scrollView.isScrollEnabled = false
+            webView.scrollView.bounces = false
+        }
+        #if DEBUG
+        webView.isInspectable = true // Safari > Develop > Simulator
+        #endif
+
+        // Backstop for any URL change that got past both the delegate and guard.js.
+        urlObservation = webView.observe(\.url, options: [.new]) { [weak self] webView, _ in
+            DispatchQueue.main.async {
+                guard let self, let url = webView.url else { return }
+                if self.permits(url) {
+                    if self.lockedCode == nil { self.lastAllowed = url }
+                } else if url.scheme == "https" {
+                    self.handleDisallowed(url)
+                    self.reset()
+                }
+            }
+        }
+
+        webView.load(URLRequest(url: url))
+    }
+
+    private func permits(_ url: URL) -> Bool {
+        switch (Policy.classify(url), lockedCode) {
+        case (.allowed, nil): return true
+        case (.media(let code), let locked?): return code == locked
+        default: return false
+        }
+    }
+
+    private func reset() {
+        if let code = lockedCode {
+            webView.load(URLRequest(url: URL(string: "https://www.instagram.com/reel/\(code)/")!))
+        } else {
+            webView.load(URLRequest(url: lastAllowed))
+        }
+    }
+
+    private func handleDisallowed(_ url: URL) {
+        guard lockedCode == nil else { return }
+        switch Policy.classify(url) {
+        case .media(let code):
+            if media == nil { media = MediaItem(url: url, code: code) }
+        case .external(let target):
+            UIApplication.shared.open(target)
+        case .allowed, .blocked:
+            break
+        }
+    }
+
+    fileprivate func routeBlocked(_ url: URL) {
+        handleDisallowed(url)
+        // Instagram's router may already have rendered the blocked page, even
+        // though the URL never changed. Reload the DM screen we were on.
+        if lockedCode == nil { reset() }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url else { return decisionHandler(.cancel) }
+        // Iframes (captchas, embeds) are fine; only the top-level page is policed.
+        if let frame = action.targetFrame, !frame.isMainFrame { return decisionHandler(.allow) }
+        if permits(url) { return decisionHandler(.allow) }
+
+        decisionHandler(.cancel)
+        let tapped = action.navigationType == .linkActivated
+        if case .external = Policy.classify(url), !tapped { return }
+        handleDisallowed(url)
+        // e.g. Instagram sending us to the home feed right after login.
+        if lockedCode == nil, case .blocked = Policy.classify(url) { reset() }
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url {
+            if permits(url) { webView.load(action.request) } else { handleDisallowed(url) }
+        }
+        return nil
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        reset()
+    }
+}
+
+/// WKUserContentController retains its handlers; this avoids leaking each viewer.
+private final class WeakHandler: NSObject, WKScriptMessageHandler {
+    weak var browser: Browser?
+    init(_ browser: Browser) { self.browser = browser }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame,
+              let string = message.body as? String, let url = URL(string: string) else { return }
+        browser?.routeBlocked(url)
+    }
+}
+
+struct WebView: UIViewRepresentable {
+    let webView: WKWebView
+    func makeUIView(context: Context) -> WKWebView { webView }
+    func updateUIView(_ view: WKWebView, context: Context) {}
+}
