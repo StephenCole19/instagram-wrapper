@@ -78,7 +78,9 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         if let code = lockedCode {
             webView.load(URLRequest(url: URL(string: "https://www.instagram.com/reel/\(code)/")!))
         } else {
-            webView.load(URLRequest(url: lastAllowed))
+            // Return to a DM page, never a login/captcha page: those redirect to the
+            // (blocked) home feed when they finish, which would loop forever.
+            webView.load(URLRequest(url: lastAllowed.path.hasPrefix("/direct") ? lastAllowed : Policy.inbox))
         }
     }
 
