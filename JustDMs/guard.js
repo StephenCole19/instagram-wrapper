@@ -51,7 +51,14 @@
   }, opts);
 
   if (LOCKED_CODE === null) {
+    // A tap's emulated hover makes Instagram reveal a message's hidden
+    // React/Reply/More bar; iOS then treats the tap as a hover and drops the
+    // click, so opening a reel took two taps. Hide hover from Instagram.
+    for (const type of ["mouseover", "pointerover"]) {
+      addEventListener(type, e => e.stopImmediatePropagation(), true);
+    }
     lockReelOverlays();
+    swipeToCloseReelOverlays();
     return;
   }
 
@@ -130,7 +137,85 @@
             /auto|scroll/.test(getComputedStyle(el).overflowY)) return;
       }
       stop(e);
+      swiped = true;
     }, opts);
     addEventListener("wheel", e => { if (lockedListFor(e)) stop(e); }, opts);
+
+    // Vertical swipes in the overlay step through the reels sent in this chat,
+    // never into Instagram's recommendations: re-tap the neighbouring reel's
+    // bubble in the (hidden) chat behind the overlay, which swaps the overlay
+    // over to it. Nothing happens past the first or last one.
+    // shortcut: reel bubbles are found by their English "Clip" icon label; match another way if non-English UI matters.
+    // Off-screen messages are unmounted or kept hidden at zero size, so only
+    // rendered bubbles count.
+    const reelBubbles = () => [...document.querySelectorAll('[role=article] svg[aria-label="Clip"]')]
+      .map(svg => svg.closest("[role=button]")).filter(b => b?.offsetHeight > 0);
+    const scrollerOf = el => {
+      while (el && !(el.scrollHeight > el.clientHeight &&
+                     /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
+      return el;
+    };
+    // Measured from the bottom of the conversation, so it stays put while the chat scrolls.
+    const pos = (el, chat) =>
+      el.getBoundingClientRect().top + chat.scrollTop - chat.getBoundingClientRect().bottom;
+    let current = null, swiped = false, busy = false; // current: { chat, at } of the open reel's bubble
+    addEventListener("click", e => {
+      const bubble = reelBubbles().find(b => b.contains(e.target)), chat = scrollerOf(bubble);
+      if (chat) current = { chat, at: pos(bubble, chat) };
+    }, true);
+    addEventListener("touchstart", () => { swiped = false; }, opts);
+    addEventListener("touchend", e => {
+      const t = e.changedTouches[0], dy = t.clientY - y;
+      if (!swiped || !lockedListFor(e) || Math.abs(dy) < 50 || Math.abs(dy) < Math.abs(t.clientX - x)) return;
+      step(dy < 0 ? 1 : -1); // finger up = next (newer) reel, like Instagram
+    }, opts);
+
+    async function step(dir) {
+      if (busy || !current?.chat.isConnected) return;
+      busy = true;
+      const { chat, at } = current, start = chat.scrollTop;
+      try {
+        for (let tries = 0, stalls = 0; tries < 20; tries++) {
+          const ahead = reelBubbles().filter(b => (pos(b, chat) - at) * dir > 1)
+            .sort((a, b) => (pos(a, chat) - pos(b, chat)) * dir);
+          if (ahead.length) {
+            ahead[0].scrollIntoView({ block: "center" });
+            ahead[0].click();
+            return;
+          }
+          const before = chat.scrollTop;
+          chat.scrollTop += dir * chat.clientHeight * 0.8;
+          await new Promise(r => setTimeout(r, 300));
+          // At the newest message nothing more can load; give older history a moment.
+          if (chat.scrollTop === before && ++stalls > (dir > 0 ? 0 : 5)) break;
+        }
+        chat.scrollTop = start; // none that way: leave the chat where it was
+      } finally {
+        busy = false;
+      }
+    }
+  }
+
+  // Swiping sideways on an open reel overlay closes it, like tapping its X.
+  // The X leaves history alone, so history.back() would leave the chat instead.
+  function swipeToCloseReelOverlays() {
+    const inOverlay = e => e.target.closest?.("[data-justdms-lock]");
+    let start = null;
+    addEventListener("touchstart", e => {
+      const t = e.touches[0];
+      start = e.touches.length === 1 && inOverlay(e) ? { x: t.clientX, y: t.clientY } : null;
+    }, true);
+    addEventListener("touchend", e => {
+      const list = start && inOverlay(e);
+      if (!list) return;
+      const t = e.changedTouches[0], dx = t.clientX - start.x, dy = t.clientY - start.y;
+      start = null;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+      // shortcut: finds the X by its English label, update if Instagram renames it.
+      for (let el = list.parentElement, i = 0; el && i < 4; el = el.parentElement, i++) {
+        const x = el.querySelector('svg[aria-label="Close"]')?.closest('[role="button"]');
+        if (x) return x.click();
+      }
+    }, true);
   }
 })();

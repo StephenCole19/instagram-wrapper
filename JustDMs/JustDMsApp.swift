@@ -53,6 +53,14 @@ struct MediaViewer: View {
             .padding(.horizontal, 16)
             WebView(webView: browser.webView)
                 .ignoresSafeArea(.container, edges: .bottom)
+                // Back-swipe from the left edge, like a navigation stack. Only the
+                // edge, so swiping through a post's photos still works.
+                .overlay(alignment: .leading) {
+                    Color.clear
+                        .frame(width: 20)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture().onEnded { if $0.translation.width > 60 { close() } })
+                }
         }
         .background(.black)
         .preferredColorScheme(.dark)
