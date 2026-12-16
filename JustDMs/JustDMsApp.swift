@@ -26,7 +26,7 @@ struct RootView: View {
                 Button("Log out", role: .destructive) { browser.logOut() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This signs out every account in Just DMs.")
+                Text("This signs out every account in this app.")
             }
     }
 }

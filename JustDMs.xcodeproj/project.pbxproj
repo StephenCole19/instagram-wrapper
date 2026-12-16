@@ -123,7 +123,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				MARKETING_VERSION = 0.1;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Just DMs";
+				INFOPLIST_KEY_CFBundleDisplayName = "Instagram (DMs)";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos and videos to send in your messages.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record audio and video to send in your messages.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -144,7 +144,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				MARKETING_VERSION = 0.1;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Just DMs";
+				INFOPLIST_KEY_CFBundleDisplayName = "Instagram (DMs)";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos and videos to send in your messages.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record audio and video to send in your messages.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
