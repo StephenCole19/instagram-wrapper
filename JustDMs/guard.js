@@ -50,13 +50,25 @@
     x = e.touches[0].clientX; y = e.touches[0].clientY;
   }, opts);
 
+  // shortcut: reel bubbles are found by their English "Clip" icon label; match another way if non-English UI matters.
+  // Off-screen messages are unmounted or kept hidden at zero size, so only
+  // rendered bubbles count.
+  const reelBubbles = () => [...document.querySelectorAll('[role=article] svg[aria-label="Clip"]')]
+    .map(svg => svg.closest("[role=button]")).filter(b => b?.offsetHeight > 0);
+
   if (LOCKED_CODE === null) {
     // A tap's emulated hover makes Instagram reveal a message's hidden
     // React/Reply/More bar; iOS then treats the tap as a hover and drops the
-    // click, so opening a reel took two taps. Hide hover from Instagram.
-    for (const type of ["mouseover", "pointerover"]) {
-      addEventListener(type, e => e.stopImmediatePropagation(), true);
-    }
+    // click, so opening a reel took two taps. Cancel the emulated mouse events
+    // and click the reel ourselves.
+    addEventListener("touchend", e => {
+      const t = e.changedTouches[0];
+      if (e.touches.length || Math.abs(t.clientX - x) > 10 || Math.abs(t.clientY - y) > 10) return;
+      const bubble = reelBubbles().find(b => b.contains(e.target));
+      if (!bubble || e.target.closest?.("[data-justdms-lock]")) return;
+      e.preventDefault();
+      bubble.click();
+    }, opts);
     lockReelOverlays();
     swipeToCloseReelOverlays();
     return;
@@ -145,11 +157,6 @@
     // never into Instagram's recommendations: re-tap the neighbouring reel's
     // bubble in the (hidden) chat behind the overlay, which swaps the overlay
     // over to it. Nothing happens past the first or last one.
-    // shortcut: reel bubbles are found by their English "Clip" icon label; match another way if non-English UI matters.
-    // Off-screen messages are unmounted or kept hidden at zero size, so only
-    // rendered bubbles count.
-    const reelBubbles = () => [...document.querySelectorAll('[role=article] svg[aria-label="Clip"]')]
-      .map(svg => svg.closest("[role=button]")).filter(b => b?.offsetHeight > 0);
     const scrollerOf = el => {
       while (el && !(el.scrollHeight > el.clientHeight &&
                      /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
