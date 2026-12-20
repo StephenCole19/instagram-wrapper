@@ -1,7 +1,8 @@
 // Injected at document start. Instagram navigates with history.pushState, which
 // never reaches WKNavigationDelegate, so route changes are checked here.
 // `LOCKED_CODE` is prepended by the app: null for the DM view, a shortcode for
-// the reel viewer. Rules mirror Policy.swift.
+// the reel viewer. So is `APP_CSS`, the contents of app.css. Rules mirror
+// Policy.swift.
 (() => {
   const allowed = [
     "/direct", "/accounts/login", "/accounts/onetap", "/accounts/password",
@@ -23,12 +24,22 @@
   const report = url =>
     window.webkit.messageHandlers.route.postMessage(url.href);
 
+  let fromInbox = false; // is the inbox the history entry just before this chat?
+  const inChat = () => location.pathname.startsWith("/direct/t/");
   for (const name of ["pushState", "replaceState"]) {
     const original = history[name].bind(history);
     history[name] = function (state, title, to) {
       if (to === undefined || to === null) return original(state, title);
       const url = new URL(to, location.href);
-      if (permitted(url)) return original(state, title, to);
+      if (permitted(url)) {
+        if (name === "pushState") fromInbox = location.pathname.startsWith("/direct/inbox");
+        return original(state, title, to);
+      }
+      // A chat's back arrow can aim for the blocked home feed; go to the inbox,
+      // without a reload when it is right behind us.
+      if (LOCKED_CODE === null && url.pathname === "/" && inChat()) {
+        return fromInbox ? history.back() : location.assign("/direct/inbox/");
+      }
       // In the reel viewer, silently refuse (this is what swiping to the next
       // reel does). In the DM view, let the app decide what to do with it.
       if (LOCKED_CODE === null) report(url);
@@ -57,6 +68,9 @@
     .map(svg => svg.closest("[role=button]")).filter(b => b?.offsetHeight > 0);
 
   if (LOCKED_CODE === null) {
+    const look = document.createElement("style");
+    look.textContent = APP_CSS;
+    addStyle(look);
     // A tap's emulated hover makes Instagram reveal a message's hidden
     // React/Reply/More bar; iOS then treats the tap as a hover and drops the
     // click, so opening a reel took two taps. Cancel the emulated mouse events

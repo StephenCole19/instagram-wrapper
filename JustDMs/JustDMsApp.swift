@@ -19,6 +19,7 @@ struct RootView: View {
     var body: some View {
         WebView(webView: browser.webView)
             .ignoresSafeArea(.container, edges: .bottom)
+            .background(Color(.instagramBackground))
             .fullScreenCover(item: $browser.media) { item in
                 MediaViewer(item: item) { browser.media = nil }
             }

@@ -1,0 +1,55 @@
+/* Makes Instagram's DM web pages look like the native app. Injected by guard.js
+   in the DM view only. Hooks are data-pagelet names and English icon labels, not
+   Instagram's generated class names; if one is renamed, that bit just goes back
+   to the web look. */
+
+/* Things a native app never shows */
+* { -webkit-tap-highlight-color: transparent !important; }
+*::-webkit-scrollbar { display: none !important; }
+body { -webkit-user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable="true"] { -webkit-user-select: text; }
+[role="button"], [role="link"], a { outline: none !important; }
+
+/* iOS chevron instead of the web's long-tailed arrow */
+svg[aria-label="Back"] > * { display: none; }
+svg[aria-label="Back"] {
+  background: rgb(var(--ig-primary-icon));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.5 3.5 7 12l8.5 8.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Inbox */
+[role="navigation"], [role="navigation"] > div { border: 0 !important; }
+[data-pagelet^="IGDInboxThreadList"] [role="button"] { border-radius: 0 !important; }
+[data-pagelet^="IGDInboxThreadList"] [role="button"]:active { background: rgb(var(--ig-highlight-background)); }
+a[href^="/direct/requests"], a[href^="/direct/requests"] * {
+  color: rgb(var(--ig-primary-button)) !important;
+  font-weight: 600 !important;
+  opacity: 1 !important;
+}
+
+/* Chat header: no divider line */
+[data-pagelet="IGDInboxHeaderOffMsys"] > div { border-bottom: 0 !important; }
+
+/* Composer: a filled pill with the blue camera button on the left. The boxes have
+   no names of their own, so they are found by their distance from the text field. */
+[data-pagelet="IGDComposerForCannes"] div:has(> div > div > div > div > div > [contenteditable]) { padding: 8px 12px !important; }
+[data-pagelet="IGDComposerForCannes"] div:has(> div > div > div > div > [contenteditable]) { border-color: transparent !important; }
+[data-pagelet="IGDComposerForCannes"] div:has(> div > div > [contenteditable]) {
+  background: rgb(var(--ig-highlight-background)) !important;
+  padding-left: 5px !important;
+}
+[data-pagelet="IGDComposerForCannes"] div:has(> [role="button"] svg[aria-label="Add Photo or Video"]) { display: contents !important; }
+[data-pagelet="IGDComposerForCannes"] [role="button"]:has(svg[aria-label="Add Photo or Video"]) {
+  order: -1;
+  flex: none;
+  width: 34px; height: 34px;
+  padding: 5px !important;
+  margin: auto 4px auto 0;
+  border-radius: 50%;
+  background: rgb(var(--ig-primary-button));
+}
+svg[aria-label="Add Photo or Video"] > * { display: none; }
+svg[aria-label="Add Photo or Video"] {
+  background: #fff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M8.6 4.2 7.5 6H5a3 3 0 0 0-3 3v8.5a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V9a3 3 0 0 0-3-3h-2.5l-1.1-1.8A1.5 1.5 0 0 0 14.1 3.500H9.900a1.5 1.5 0 0 0-1.3.7zM12 17.300a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9z'/%3E%3C/svg%3E") center / 20px no-repeat;
+}

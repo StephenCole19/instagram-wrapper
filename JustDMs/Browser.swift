@@ -30,17 +30,22 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         let guardURL = Bundle.main.url(forResource: "guard", withExtension: "js")!
         // Shortcodes are restricted to [A-Za-z0-9_-] by Policy, so this is safe to inline.
         let locked = lockedCode.map { "\"\($0)\"" } ?? "null"
-        let source = "const LOCKED_CODE = \(locked);\n" + (try! String(contentsOf: guardURL, encoding: .utf8))
+        let cssURL = Bundle.main.url(forResource: "app", withExtension: "css")!
+        let css = String(data: try! JSONEncoder().encode(String(contentsOf: cssURL, encoding: .utf8)), encoding: .utf8)!
+        let source = "const LOCKED_CODE = \(locked), APP_CSS = \(css);\n" + (try! String(contentsOf: guardURL, encoding: .utf8))
         config.userContentController.addUserScript(
             WKUserScript(source: "{\(source)}", injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
-        webView = WKWebView(frame: .zero, configuration: config)
+        webView = AppWebView(frame: .zero, configuration: config)
         super.init()
 
         config.userContentController.add(WeakHandler(self), name: "route")
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsLinkPreview = false
+        // Show Instagram's background while a page loads, not a white flash in dark mode.
+        webView.isOpaque = false
+        webView.backgroundColor = .instagramBackground
         webView.allowsBackForwardNavigationGestures = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         if lockedCode != nil {
@@ -155,6 +160,18 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
               let string = message.body as? String, let url = URL(string: string) else { return }
         browser?.routeBlocked(url)
     }
+}
+
+extension UIColor {
+    /// The page's own background (--ig-primary-background), so the status bar area matches it.
+    static let instagramBackground = UIColor {
+        $0.userInterfaceStyle == .dark ? UIColor(red: 12 / 255, green: 16 / 255, blue: 20 / 255, alpha: 1) : .white
+    }
+}
+
+/// Drops Safari's "∧ ∨ ✓" bar above the keyboard, which native chat apps don't have.
+private final class AppWebView: WKWebView {
+    override var inputAccessoryView: UIView? { nil }
 }
 
 struct WebView: UIViewRepresentable {
