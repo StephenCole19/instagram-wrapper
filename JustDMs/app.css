@@ -50,6 +50,44 @@ div:has(> [data-pagelet="IGDInboxHeaderOffMsys"]) { position: relative !importan
   box-shadow: inset 0 0 0 .5px rgba(var(--ig-primary-text), .12);
 }
 
+/* An open reel draws its own header; don't stack the chat's on top of it */
+body:has([data-justdms-lock]) [data-pagelet="IGDInboxHeaderOffMsys"] { display: none !important; }
+
+/* Shared reels and posts: react / reply / more always showing, stacked beside them like the app */
+[role="group"]:has([role="article"] :is(svg[aria-label="Clip"], a[href*="/p/"], a[href*="/reel/"])) [data-igd-message-actions-hidden] {
+  opacity: 1 !important;
+}
+[role="group"]:has([role="article"] :is(svg[aria-label="Clip"], a[href*="/p/"], a[href*="/reel/"])) [data-igd-message-actions-hidden] > div {
+  pointer-events: auto !important;
+  flex-direction: column !important;
+  gap: 10px;
+}
+[role="group"]:has([role="article"] :is(svg[aria-label="Clip"], a[href*="/p/"], a[href*="/reel/"])) [data-igd-message-actions-hidden] [role="button"] {
+  width: 36px !important; height: 36px !important;
+  margin: 0 6px;
+  align-items: center; justify-content: center;
+  background: rgb(var(--ig-secondary-background));
+  opacity: 1 !important; /* Reply is faded out until hover on the web */
+}
+[role="group"]:has([role="article"] :is(svg[aria-label="Clip"], a[href*="/p/"], a[href*="/reel/"])) [data-igd-message-actions-hidden] svg {
+  width: 20px !important; height: 20px !important;
+}
+
+/* Post/reel viewer: no web tab bar or "Use the app" banner; Instagram's back
+   arrow (which the app turns into "close") as a round glass button */
+div:has(a[href="/"] svg[aria-label="Home"]):has(svg[aria-label="Reels"]):not(:has(main, header)) { display: none !important; }
+div:has(> div > div[role="button"] > div > svg[aria-label="Close"]):not(:has(main, header, [role="dialog"])) { display: none !important; }
+header a[href="/"] svg[aria-label="Back"] { transform: none !important; }
+header a[href="/"]:has(svg[aria-label="Back"]) {
+  display: flex !important;
+  align-items: center; justify-content: center;
+  width: 44px; height: 44px;
+  margin: 0 0 0 -8px;
+  border-radius: 50%;
+  background: rgba(var(--ig-secondary-background), .72);
+  -webkit-backdrop-filter: blur(16px);
+}
+
 /* Composer: a filled pill with the blue camera button on the left. The boxes have
    no names of their own, so they are found by their distance from the text field. */
 [data-pagelet="IGDComposerForCannes"] div:has(> div > div > div > div > div > [contenteditable]) { padding: 8px 12px !important; }

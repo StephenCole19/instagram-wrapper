@@ -12,6 +12,8 @@ struct MediaItem: Identifiable {
 final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     @Published var media: MediaItem?
     @Published var askLogout = false
+    /// Viewer only: called when the page's own back arrow is tapped.
+    var onClose: (() -> Void)?
 
     let webView: WKWebView
     private let lockedCode: String?
@@ -40,6 +42,7 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         super.init()
 
         config.userContentController.add(WeakHandler(self), name: "route")
+        config.userContentController.add(WeakHandler(self), name: "close")
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsLinkPreview = false
@@ -156,8 +159,9 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
     init(_ browser: Browser) { self.browser = browser }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame,
-              let string = message.body as? String, let url = URL(string: string) else { return }
+        guard message.frameInfo.isMainFrame else { return }
+        if message.name == "close" { browser?.onClose?(); return }
+        guard let string = message.body as? String, let url = URL(string: string) else { return }
         browser?.routeBlocked(url)
     }
 }

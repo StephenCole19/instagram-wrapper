@@ -42,43 +42,18 @@ struct MediaViewer: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button(action: close) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .glassCircle()
-                }
-                .accessibilityLabel("Back to messages")
-                .padding(.vertical, 4)
-                Spacer()
+        // Instagram's own header and back arrow are used; guard.js routes the arrow to close().
+        WebView(webView: browser.webView)
+            .ignoresSafeArea(.container, edges: .bottom)
+            // Back-swipe from the left edge, like a navigation stack. Only the
+            // edge, so swiping through a post's photos still works.
+            .overlay(alignment: .leading) {
+                Color.clear
+                    .frame(width: 20)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture().onEnded { if $0.translation.width > 60 { close() } })
             }
-            .padding(.horizontal, 16)
-            WebView(webView: browser.webView)
-                .ignoresSafeArea(.container, edges: .bottom)
-                // Back-swipe from the left edge, like a navigation stack. Only the
-                // edge, so swiping through a post's photos still works.
-                .overlay(alignment: .leading) {
-                    Color.clear
-                        .frame(width: 20)
-                        .contentShape(Rectangle())
-                        .gesture(DragGesture().onEnded { if $0.translation.width > 60 { close() } })
-                }
-        }
-        .background(.black)
-        .preferredColorScheme(.dark)
-    }
-}
-
-private extension View {
-    /// The round frosted button Instagram uses for Back: Liquid Glass on iOS 26, blur before.
-    @ViewBuilder func glassCircle() -> some View {
-        if #available(iOS 26, *) {
-            glassEffect(.regular.interactive(), in: .circle)
-        } else {
-            background(.ultraThinMaterial, in: Circle())
-        }
+            .background(Color(.instagramBackground))
+            .onAppear { browser.onClose = close }
     }
 }

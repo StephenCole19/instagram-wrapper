@@ -67,10 +67,11 @@
   const reelBubbles = () => [...document.querySelectorAll('[role=article] svg[aria-label="Clip"]')]
     .map(svg => svg.closest("[role=button]")).filter(b => b?.offsetHeight > 0);
 
+  const look = document.createElement("style");
+  look.textContent = APP_CSS;
+  addStyle(look);
+
   if (LOCKED_CODE === null) {
-    const look = document.createElement("style");
-    look.textContent = APP_CSS;
-    addStyle(look);
     // A tap's emulated hover makes Instagram reveal a message's hidden
     // React/Reply/More bar; iOS then treats the tap as a hover and drops the
     // click, so opening a reel took two taps. Cancel the emulated mouse events
@@ -87,6 +88,13 @@
     swipeToCloseReelOverlays();
     return;
   }
+
+  // Viewer: Instagram's own back arrow (a link to the blocked home feed) closes it.
+  addEventListener("click", e => {
+    if (!e.target.closest?.("a[href='/']")?.querySelector("svg[aria-label='Back']")) return;
+    stop(e);
+    window.webkit.messageHandlers.close.postMessage("");
+  }, true);
 
   // Reel viewer: kill vertical scrolling. Horizontal stays on for carousels.
   addEventListener("touchmove", e => { if (vertical(e)) stop(e); }, opts);
