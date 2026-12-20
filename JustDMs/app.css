@@ -13,7 +13,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; }
 /* iOS chevron instead of the web's long-tailed arrow */
 svg[aria-label="Back"] > * { display: none; }
 svg[aria-label="Back"] {
-  background: rgb(var(--ig-primary-icon));
+  background: currentColor;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.5 3.5 7 12l8.5 8.5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
@@ -21,14 +21,34 @@ svg[aria-label="Back"] {
 [role="navigation"], [role="navigation"] > div { border: 0 !important; }
 [data-pagelet^="IGDInboxThreadList"] [role="button"] { border-radius: 0 !important; }
 [data-pagelet^="IGDInboxThreadList"] [role="button"]:active { background: rgb(var(--ig-highlight-background)); }
+[role="navigation"] [role="button"] > span:first-child { font-size: 24px !important; }
+[role="navigation"] label:has(input[placeholder="Search"]) { height: 44px !important; }
+[role="navigation"] input[placeholder="Search"] { height: 44px !important; font-size: 17px !important; }
 a[href^="/direct/requests"], a[href^="/direct/requests"] * {
-  color: rgb(var(--ig-primary-button)) !important;
+  color: rgb(var(--ig-secondary-text)) !important;
+  font-size: 16px !important;
   font-weight: 600 !important;
-  opacity: 1 !important;
 }
 
-/* Chat header: no divider line */
-[data-pagelet="IGDInboxHeaderOffMsys"] > div { border-bottom: 0 !important; }
+/* Chat header: floats over the messages, fading out, with round glass buttons */
+div:has(> [data-pagelet="IGDInboxHeaderOffMsys"]) { position: relative !important; }
+[data-pagelet="IGDInboxHeaderOffMsys"] {
+  position: absolute !important;
+  top: 0; left: 0; right: 0;
+  z-index: 3;
+  background: linear-gradient(rgb(var(--ig-primary-background)) 55%, rgba(var(--ig-primary-background), 0));
+}
+[data-pagelet="IGDInboxHeaderOffMsys"] > div { border-bottom: 0 !important; background: none !important; }
+[data-pagelet="IGDMessagesList"] > div { padding-top: 61px !important; }
+[data-pagelet="IGDInboxHeaderOffMsys"] [role="button"]:is(:has(svg[aria-label="Back"]), :has(svg[aria-label="Conversation information"])):not(:has([role="button"])) {
+  width: 44px !important; height: 44px !important;
+  padding: 10px !important;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: rgba(var(--ig-secondary-background), .72);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: inset 0 0 0 .5px rgba(var(--ig-primary-text), .12);
+}
 
 /* Composer: a filled pill with the blue camera button on the left. The boxes have
    no names of their own, so they are found by their distance from the text field. */

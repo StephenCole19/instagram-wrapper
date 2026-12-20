@@ -45,10 +45,14 @@ struct MediaViewer: View {
         VStack(spacing: 0) {
             HStack {
                 Button(action: close) {
-                    Label("Back to messages", systemImage: "chevron.left")
-                        .font(.body.weight(.medium))
-                        .padding(.vertical, 10)
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .glassCircle()
                 }
+                .accessibilityLabel("Back to messages")
+                .padding(.vertical, 4)
                 Spacer()
             }
             .padding(.horizontal, 16)
@@ -65,5 +69,16 @@ struct MediaViewer: View {
         }
         .background(.black)
         .preferredColorScheme(.dark)
+    }
+}
+
+private extension View {
+    /// The round frosted button Instagram uses for Back: Liquid Glass on iOS 26, blur before.
+    @ViewBuilder func glassCircle() -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            background(.ultraThinMaterial, in: Circle())
+        }
     }
 }
