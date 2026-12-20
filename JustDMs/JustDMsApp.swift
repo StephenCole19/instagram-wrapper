@@ -16,11 +16,28 @@ struct JustDMsApp: App {
 struct RootView: View {
     @StateObject private var browser = Browser()
 
+    @State private var chatTitle = ""
+
+    /// The web page is always running underneath; native screens cover it for the
+    /// inbox and chats. Login, reels and anything else show the page itself.
+    private var showsWeb: Bool { !browser.page.isNative || browser.page.overlay }
+
     var body: some View {
-        WebView(webView: browser.webView)
-            .ignoresSafeArea(.container, edges: .bottom)
-            .background(Color(.instagramBackground))
-            .fullScreenCover(item: $browser.media) { item in
+        ZStack {
+            WebView(webView: browser.webView)
+                .ignoresSafeArea(.container, edges: .bottom)
+                .background(Color(.instagramBackground))
+            NavigationStack(path: Binding(
+                get: { browser.page.path.hasPrefix("/direct/t/") ? [chatTitle] : [] },
+                set: { if $0.isEmpty, browser.page.path.hasPrefix("/direct/t/") { browser.closeThread() } }
+            )) {
+                InboxView(browser: browser) { chatTitle = $0 }
+                    .navigationDestination(for: String.self) { ChatView(browser: browser, fallbackTitle: $0) }
+            }
+            .opacity(showsWeb ? 0 : 1)
+            .allowsHitTesting(!showsWeb)
+        }
+        .fullScreenCover(item: $browser.media) { item in
                 MediaViewer(item: item) { browser.media = nil }
             }
             .alert("Log out of Instagram?", isPresented: $browser.askLogout) {

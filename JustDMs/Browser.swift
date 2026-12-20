@@ -12,6 +12,8 @@ struct MediaItem: Identifiable {
 final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     @Published var media: MediaItem?
     @Published var askLogout = false
+    /// DM view only: the inbox/chat read off the hidden page by native.js.
+    @Published var page = PageState()
     /// Viewer only: called when the page's own back arrow is tapped.
     var onClose: (() -> Void)?
 
@@ -37,12 +39,18 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         let source = "const LOCKED_CODE = \(locked), APP_CSS = \(css);\n" + (try! String(contentsOf: guardURL, encoding: .utf8))
         config.userContentController.addUserScript(
             WKUserScript(source: "{\(source)}", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if lockedCode == nil {
+            let native = try! String(contentsOf: Bundle.main.url(forResource: "native", withExtension: "js")!, encoding: .utf8)
+            config.userContentController.addUserScript(
+                WKUserScript(source: native, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
 
         webView = AppWebView(frame: .zero, configuration: config)
         super.init()
 
         config.userContentController.add(WeakHandler(self), name: "route")
         config.userContentController.add(WeakHandler(self), name: "close")
+        config.userContentController.add(WeakHandler(self), name: "native")
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsLinkPreview = false
@@ -118,6 +126,30 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         }
     }
 
+    fileprivate func received(page json: String) {
+        guard let state = try? JSONDecoder().decode(PageState.self, from: Data(json.utf8)) else { return }
+        if state != page { page = state }
+    }
+
+    // Native actions, performed on the hidden page by native.js.
+    private func run(_ js: String, _ args: [String: Any] = [:]) {
+        webView.callAsyncJavaScript(js, arguments: args, in: nil, in: .page) { _ in }
+    }
+
+    func openThread(index: Int, title: String) {
+        page.path = "/direct/t/" // show the chat (loading) right away; the page catches up
+        page.chat = nil
+        run("return window.justdms?.openThread(index, title)", ["index": index, "title": title])
+    }
+
+    func closeThread() {
+        page.path = "/direct/inbox/"
+        run("window.justdms?.back()")
+    }
+
+    func send(_ text: String) { run("return await window.justdms?.send(text)", ["text": text]) }
+    func tap(_ item: PageState.Item) { run("return window.justdms?.tap(id)", ["id": item.id]) }
+
     fileprivate func routeBlocked(_ url: URL) {
         handleDisallowed(url)
         // Instagram's router may already have rendered the blocked page, even
@@ -161,6 +193,7 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame else { return }
         if message.name == "close" { browser?.onClose?(); return }
+        if message.name == "native", let json = message.body as? String { browser?.received(page: json); return }
         guard let string = message.body as? String, let url = URL(string: string) else { return }
         browser?.routeBlocked(url)
     }
