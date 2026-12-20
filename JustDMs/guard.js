@@ -71,6 +71,19 @@
   look.textContent = APP_CSS;
   addStyle(look);
 
+  // Reels start muted on the web; tap Instagram's own unmute button once per
+  // video, so they play with sound like the app. Muting again sticks.
+  const unmuted = new WeakSet();
+  new MutationObserver(() => {
+    for (const icon of document.querySelectorAll('svg[aria-label="Audio is muted"]')) {
+      const scope = icon.closest("[role=dialog], [data-justdms-lock], article, main") || document;
+      const video = scope.querySelector("video");
+      if (!video || unmuted.has(video) || !icon.getClientRects().length) continue;
+      unmuted.add(video);
+      (icon.closest("[role=button], button") || icon.parentElement).click();
+    }
+  }).observe(document, { childList: true, subtree: true });
+
   if (LOCKED_CODE === null) {
     // A tap's emulated hover makes Instagram reveal a message's hidden
     // React/Reply/More bar; iOS then treats the tap as a hover and drops the
