@@ -84,6 +84,18 @@
     }
   }).observe(document, { childList: true, subtree: true });
 
+  // Taps on links to blocked pages (profiles, hashtags, ...) do nothing. Otherwise
+  // Instagram draws the page even though its URL is refused, and its back
+  // button then has nowhere to go. Shared posts/reels in the DM view still open.
+  addEventListener("click", e => {
+    const a = e.target.closest?.("a[href]");
+    if (!a || a.querySelector("svg[aria-label='Back']")) return; // the viewer's close arrow, below
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || permitted(url)) return;
+    if (LOCKED_CODE === null && mediaRe.test(url.pathname)) return;
+    stop(e);
+  }, true);
+
   if (LOCKED_CODE === null) {
     // A tap's emulated hover makes Instagram reveal a message's hidden
     // React/Reply/More bar; iOS then treats the tap as a hover and drops the
