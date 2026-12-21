@@ -104,13 +104,16 @@
     addEventListener("touchend", e => {
       const t = e.changedTouches[0];
       if (e.touches.length || Math.abs(t.clientX - x) > 10 || Math.abs(t.clientY - y) > 10) return;
-      const bubble = reelBubbles().find(b => b.contains(e.target));
+      // Same for the React/Reply/More buttons we keep showing beside shared media.
+      const bubble = e.target.closest?.('[aria-label="Message actions"] [role="button"]')
+        || reelBubbles().find(b => b.contains(e.target));
       if (!bubble || e.target.closest?.("[data-justdms-lock]")) return;
       e.preventDefault();
       bubble.click();
     }, opts);
     lockReelOverlays();
     swipeToCloseReelOverlays();
+    swipeBackOutOfChats();
     return;
   }
 
@@ -270,6 +273,24 @@
         const x = el.querySelector('svg[aria-label="Close"]')?.closest('[role="button"]');
         if (x) return x.click();
       }
+    }, true);
+  }
+
+  // iOS-style back: drag right from the left edge of a chat to return to the inbox.
+  function swipeBackOutOfChats() {
+    let start = null;
+    addEventListener("touchstart", e => {
+      const t = e.touches[0];
+      start = e.touches.length === 1 && t.clientX < 30 && location.pathname.startsWith("/direct/t/")
+        && !e.target.closest?.("[data-justdms-lock]") ? { x: t.clientX, y: t.clientY } : null;
+    }, true);
+    addEventListener("touchend", e => {
+      if (!start) return;
+      const t = e.changedTouches[0], dx = t.clientX - start.x, dy = t.clientY - start.y;
+      start = null;
+      if (dx < 80 || dx < 2 * Math.abs(dy)) return;
+      document.querySelector('[data-pagelet="IGDInboxHeaderOffMsys"] svg[aria-label="Back"]')
+        ?.closest('[role="button"]')?.click();
     }, true);
   }
 })();

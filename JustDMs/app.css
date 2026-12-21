@@ -54,22 +54,22 @@ div:has(> [data-pagelet="IGDInboxHeaderOffMsys"]) { position: relative !importan
 body:has([data-justdms-lock]) [data-pagelet="IGDInboxHeaderOffMsys"] { display: none !important; }
 
 /* Shared reels and posts: react / reply / more always showing, stacked beside them like the app */
-[role="group"]:has([role="article"] :is(svg[aria-label="Clip"], a[href*="/p/"], a[href*="/reel/"])) [data-igd-message-actions-hidden] {
+[role="group"]:has([role="article"] :is(svg[aria-label="Clip"], a[href*="/p/"], a[href*="/reel/"])) [role="group"][aria-label="Message actions"] {
   opacity: 1 !important;
 }
-[role="group"]:has([role="article"] :is(svg[aria-label="Clip"], a[href*="/p/"], a[href*="/reel/"])) [data-igd-message-actions-hidden] > div {
+[role="group"]:has([role="article"] :is(svg[aria-label="Clip"], a[href*="/p/"], a[href*="/reel/"])) [role="group"][aria-label="Message actions"] > div {
   pointer-events: auto !important;
   flex-direction: column !important;
   gap: 10px;
 }
-[role="group"]:has([role="article"] :is(svg[aria-label="Clip"], a[href*="/p/"], a[href*="/reel/"])) [data-igd-message-actions-hidden] [role="button"] {
+[role="group"]:has([role="article"] :is(svg[aria-label="Clip"], a[href*="/p/"], a[href*="/reel/"])) [role="group"][aria-label="Message actions"] [role="button"] {
   width: 36px !important; height: 36px !important;
   margin: 0 6px;
   align-items: center; justify-content: center;
   background: rgb(var(--ig-secondary-background));
   opacity: 1 !important; /* Reply is faded out until hover on the web */
 }
-[role="group"]:has([role="article"] :is(svg[aria-label="Clip"], a[href*="/p/"], a[href*="/reel/"])) [data-igd-message-actions-hidden] svg {
+[role="group"]:has([role="article"] :is(svg[aria-label="Clip"], a[href*="/p/"], a[href*="/reel/"])) [role="group"][aria-label="Message actions"] svg {
   width: 20px !important; height: 20px !important;
 }
 
